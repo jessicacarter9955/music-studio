@@ -34,7 +34,7 @@ jobs:
           cd upstream/optimized/tflite
           /usr/bin/time -v ./sa3 --prompt "Original mellow lo-fi instrumental, warm piano chords and brushed drums, 90 BPM" --dit sm-music --decoder same-s --seconds 20 --threads 4 --out "$OUT" 2>&1 | tee ../../../evidence/metrics.txt
           test -s "$OUT"
-          ffprobe -v error -show_entries format=duration,size -of json "$OUT"
+          python -c 'import wave,sys,os; w=wave.open(sys.argv[1]); print("VALIDATED",w.getnframes()/w.getframerate(),w.getframerate(),w.getnchannels(),os.path.getsize(sys.argv[1])); assert w.getnframes()>0' "$OUT"
       - name: Final resource snapshot
         if: always()
         run: (free -h; df -h .) | tee evidence/resources-final.txt
