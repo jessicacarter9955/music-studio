@@ -1,0 +1,46 @@
+name: Real model inference CPU
+on:
+  push:
+    paths:
+      - '.github/workflows/model-inference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CUDA_VISIBLE_DEVICES: ''
+      OMP_NUM_THREADS: '4'
+      GIT_LFS_SKIP_SMUDGE: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Resource baseline
+        run: |
+          mkdir -p evidence
+          (nproc; free -h; df -h .) | tee evidence/resources.txt
+      - name: Install official Stable Audio 3 LiteRT CPU runtime
+        run: |
+          git clone --depth 1 https://github.com/Stability-AI/stable-audio-3.git upstream
+          git -C upstream rev-parse HEAD | tee evidence/commit.txt
+          cd upstream/optimized/tflite
+          bash install.sh -y
+      - name: Generate on four CPU threads
+        run: |
+          OUT="$PWD/evidence/stable-sm-music.wav"
+          cd upstream/optimized/tflite
+          /usr/bin/time -v ./sa3 --prompt "Original mellow lo-fi instrumental, warm piano chords and brushed drums, 90 BPM" --dit sm-music --decoder same-s --seconds 20 --threads 4 --out "$OUT" 2>&1 | tee ../../../evidence/metrics.txt
+          test -s "$OUT"
+          ffprobe -v error -show_entries format=duration,size -of json "$OUT"
+      - name: Final resource snapshot
+        if: always()
+        run: (free -h; df -h .) | tee evidence/resources-final.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inference-evidence
+          path: evidence/
+          retention-days: 3
