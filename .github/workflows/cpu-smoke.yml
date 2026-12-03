@@ -1,0 +1,37 @@
+name: CPU integration smoke
+on:
+  push:
+    paths:
+      - '.github/workflows/cpu-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CUDA_VISIBLE_DEVICES: ''
+      OMP_NUM_THREADS: '4'
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - name: Runner resources
+        run: |
+          mkdir -p evidence
+          (nproc; free -h; df -h .) | tee evidence/resources.txt
+      - name: Checkout upstream source only
+        run: |
+          set -euo pipefail
+          mkdir -p upstream
+          git clone --depth 1 --no-tags https://github.com/scragnog/HOT-Step-CPP.git upstream/0
+          git -C upstream/0 rev-parse HEAD | tee -a evidence/commits.txt
+          du -sh upstream/0 | tee -a evidence/source-size.txt
+      - name: Final resource snapshot
+        if: always()
+        run: (free -h; df -h .) | tee evidence/resources-final.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cpu-evidence
+          path: evidence/
+          retention-days: 3
